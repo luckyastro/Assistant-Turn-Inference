@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "assistant-turn"
+version = "0.1.0"
+description = "Chat inference for Qwen3 — base weights, LoRA adapter, or merged checkpoint"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "transformers>=4.51.0",
+    "torch>=2.6.0",
+    "peft>=0.14.0",
+    "pyyaml>=6.0",
+    "typing-extensions>=4.10.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.9"]
+
+[project.scripts]
+assistant-turn = "assistant_turn.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 119
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B"]
+ignore = ["B006"]
+
+[tool.ruff.lint.isort]
+lines-after-imports = 2
+known-first-party = ["assistant_turn"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-vv --import-mode=importlib"

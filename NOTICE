@@ -1,0 +1,14 @@
+Assistant-Turn-Inference
+Copyright 2026 Assistant-Turn-Inference contributors.
+
+This product includes software developed as a reimplementation of the inference
+recipes from LLaMA-Factory (https://github.com/hiyouga/LLaMA-Factory), which is
+licensed under the Apache License, Version 2.0.
+
+The chat template and its slot formatters are derived from:
+
+  - LLaMA-Factory, Copyright 2025 the LlamaFactory team, Apache License 2.0
+  - HuggingFace Transformers (https://github.com/huggingface/transformers),
+    Copyright 2018- The HuggingFace Inc. team, Apache License 2.0
+
+The Qwen3 models are not distributed here and carry their own license.
