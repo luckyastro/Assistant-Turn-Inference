@@ -1,0 +1,11 @@
+# Chat with the released Qwen3-4B — no fine-tuning involved.
+#
+# The baseline. Run this first, then run infer_qwen3_lora_sft.yaml against the same
+# prompts: the difference between the two answers is what your training actually did.
+#
+#   qwen3-chat chat configs/infer_qwen3.yaml
+
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+template: qwen3_nothink
+infer_backend: huggingface  # choices: [huggingface, vllm, sglang, ktransformers]
+trust_remote_code: true
