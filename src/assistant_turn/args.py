@@ -64,3 +64,40 @@ class ModelArguments:
         default="auto",
         metadata={"help": "Passed to `from_pretrained`. `auto` shards across visible GPUs."},
     )
+
+
+@dataclass
+class GeneratingArguments:
+    """Decode-time settings. These change the answer without changing the model."""
+
+    do_sample: bool = field(
+        default=True,
+        metadata={"help": "False makes decoding greedy and deterministic."},
+    )
+    temperature: float = field(default=0.7)
+    top_p: float = field(default=0.9)
+    top_k: int = field(default=50)
+    max_new_tokens: int = field(default=512)
+    repetition_penalty: float = field(default=1.0)
+
+    def to_kwargs(self) -> dict[str, Any]:
+        """Render as `model.generate` keyword arguments."""
+        return asdict(self)
+
+
+def read_args(args: list[str] | None = None) -> dict[str, Any]:
+    """Read a YAML or JSON config file into a plain dict."""
+    import sys
+
+    args = args if args is not None else sys.argv[1:]
+    if len(args) != 1 or not args[0].endswith((".yaml", ".yml", ".json")):
+        raise ValueError(f"Expected exactly one YAML/JSON config path, got {args}.")
+
+    path = os.path.abspath(args[0])
+    with open(path, encoding="utf-8") as f:
+        config = yaml.safe_load(f) if path.endswith((".yaml", ".yml")) else json.load(f)
+
+    if not isinstance(config, dict):
+        raise ValueError(f"{path} does not contain a mapping.")
+
+    return config
