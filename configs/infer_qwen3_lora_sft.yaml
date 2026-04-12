@@ -1,0 +1,16 @@
+# Chat with the base model plus a LoRA adapter.
+#
+# `adapter_name_or_path` points at whatever `qwen3-sft` wrote. The base weights are
+# untouched on disk; PEFT layers the adapter on at load time, which is why this and
+# infer_qwen3.yaml can share one model download.
+#
+# Requires a trained adapter — `make qwen3sft-train` first, or the config check fails
+# with a message saying so.
+#
+#   qwen3-chat chat configs/infer_qwen3_lora_sft.yaml
+
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+adapter_name_or_path: saves/qwen3-4b/lora/sft
+template: qwen3_nothink
+infer_backend: huggingface  # choices: [huggingface, vllm, sglang, ktransformers]
+trust_remote_code: true

@@ -1,0 +1,12 @@
+# Chat with a fully fine-tuned checkpoint.
+#
+# No adapter: `model_name_or_path` is a local directory holding complete weights. From
+# this project's point of view that is identical to loading from the Hub — which is the
+# point. A merged adapter (`*-export` output) loads exactly this way too.
+#
+#   qwen3-chat chat configs/infer_qwen3_full_sft.yaml
+
+model_name_or_path: saves/qwen3-4b/full/sft
+template: qwen3_nothink
+infer_backend: huggingface  # choices: [huggingface, vllm, sglang, ktransformers]
+trust_remote_code: true
