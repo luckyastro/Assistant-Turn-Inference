@@ -101,3 +101,51 @@ def read_args(args: list[str] | None = None) -> dict[str, Any]:
         raise ValueError(f"{path} does not contain a mapping.")
 
     return config
+
+
+def _split_by_dataclass(config: dict[str, Any]) -> tuple[dict, dict, set[str]]:
+    model_keys = {f.name for f in fields(ModelArguments)}
+    gen_keys = {f.name for f in fields(GeneratingArguments)}
+    model_config = {k: v for k, v in config.items() if k in model_keys}
+    gen_config = {k: v for k, v in config.items() if k in gen_keys}
+    unknown = set(config) - model_keys - gen_keys
+    return model_config, gen_config, unknown
+
+
+def _validate(model_args: ModelArguments) -> None:
+    if model_args.infer_backend not in KNOWN_BACKENDS:
+        raise ValueError(f"Unknown `infer_backend: {model_args.infer_backend}`. Choose from {KNOWN_BACKENDS}.")
+
+    if model_args.infer_backend != "huggingface":
+        raise ValueError(
+            f"`infer_backend: {model_args.infer_backend}` is not rebuilt here. "
+            "vLLM, SGLang and KTransformers each replace the whole generation path with "
+            "their own scheduler and KV cache; wrapping them would be a different project. "
+            "Use `infer_backend: huggingface`."
+        )
+
+    if model_args.adapter_name_or_path is not None and not os.path.isdir(model_args.adapter_name_or_path):
+        raise ValueError(
+            f"Adapter directory not found: {model_args.adapter_name_or_path}. "
+            "Train one first, or drop `adapter_name_or_path` to chat with the base model."
+        )
+
+
+def get_infer_args(args: list[str] | None = None) -> tuple[ModelArguments, GeneratingArguments]:
+    """Parse a config into the two argument dataclasses and validate them."""
+    config = read_args(args)
+    model_config, gen_config, unknown = _split_by_dataclass(config)
+    if unknown:
+        raise ValueError(
+            f"Unknown config keys: {sorted(unknown)}. "
+            "This project reads only model and generation settings — a training key here "
+            "usually means the wrong config file was passed."
+        )
+
+    model_args = ModelArguments(**model_config)
+    generating_args = GeneratingArguments(**gen_config)
+    _validate(model_args)
+
+    source = "adapter" if model_args.adapter_name_or_path else "weights"
+    logger.info_rank0(f"Model: {model_args.model_name_or_path} ({source}), template: {model_args.template}")
+    return model_args, generating_args
