@@ -86,3 +86,52 @@ def load_model(model_args: "ModelArguments", tokenizer: "PreTrainedTokenizer") -
     model.eval()
     model.requires_grad_(False)
     return model
+
+
+@dataclass
+class ChatEngine:
+    """Holds the loaded model and turns messages into replies."""
+
+    model: "PreTrainedModel"
+    tokenizer: "PreTrainedTokenizer"
+    template: Any
+    generating_args: "GeneratingArguments"
+
+    @classmethod
+    def from_args(cls, model_args: "ModelArguments", generating_args: "GeneratingArguments") -> "ChatEngine":
+        if model_args.template not in TEMPLATES:
+            raise ValueError(f"Unknown template `{model_args.template}`. Available: {sorted(TEMPLATES)}.")
+
+        tokenizer = load_tokenizer(model_args)
+        template = TEMPLATES[model_args.template]
+        model = load_model(model_args, tokenizer)
+        return cls(
+            model=model,
+            tokenizer=tokenizer,
+            template=template,
+            generating_args=generating_args,
+        )
+
+    # ------------------------------------------------------------------- prompt
+
+    def build_prompt(self, messages: list[dict[str, str]], system: str | None = None) -> list[int]:
+        """Render the conversation up to the point the assistant should speak.
+
+        This is the mirror of what the training processors do. Training renders the
+        whole exchange and masks the prompt out of the loss::
+
+            <|im_start|>user\\nhi<|im_end|>\\n<|im_start|>assistant\\nhello<|im_end|>\\n
+            |------------- masked to -100 -------------||------ supervised ------|
+
+        Inference renders the identical left half and stops::
+
+            <|im_start|>user\\nhi<|im_end|>\\n<|im_start|>assistant\\n
+                                                                    ^ generate from here
+
+        Same template, same tokens, same boundary. The model completes what training
+        taught it to complete, which only works because the two halves agree exactly —
+        a template mismatch here is the single most common cause of a fine-tuned model
+        that "forgot" its training.
+        """
+        prompt_ids, _ = self.template.encode_oneturn(self.tokenizer, list(messages), system, None)
+        return prompt_ids
