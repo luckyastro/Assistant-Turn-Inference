@@ -53,3 +53,36 @@ def load_tokenizer(model_args: "ModelArguments") -> "PreTrainedTokenizer":
         logger.info_rank0("No pad token; using EOS for padding.")
 
     return tokenizer
+
+
+def load_model(model_args: "ModelArguments", tokenizer: "PreTrainedTokenizer") -> "PreTrainedModel":
+    """Load the base weights and, if configured, layer a LoRA adapter on top.
+
+    The three shipped configs all land here:
+
+    - no adapter, Hub id      -> the released model
+    - no adapter, local path  -> a fully fine-tuned checkpoint
+    - adapter set             -> base weights + `PeftModel.from_pretrained`
+
+    The adapter is *not* merged. Keeping it separate costs a little latency and buys
+    the ability to switch it off, which is what makes an A/B against the base model a
+    one-line change rather than a second model load.
+    """
+    model = AutoModelForCausalLM.from_pretrained(
+        model_args.model_name_or_path,
+        torch_dtype="auto",
+        device_map=model_args.device_map,
+        trust_remote_code=model_args.trust_remote_code,
+        cache_dir=model_args.cache_dir,
+        token=model_args.hf_hub_token,
+    )
+
+    if model_args.adapter_name_or_path is not None:
+        from peft import PeftModel
+
+        model = PeftModel.from_pretrained(model, model_args.adapter_name_or_path)
+        logger.info_rank0(f"Loaded adapter: {model_args.adapter_name_or_path}")
+
+    model.eval()
+    model.requires_grad_(False)
+    return model
