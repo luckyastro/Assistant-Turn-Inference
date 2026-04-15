@@ -135,3 +135,25 @@ class ChatEngine:
         """
         prompt_ids, _ = self.template.encode_oneturn(self.tokenizer, list(messages), system, None)
         return prompt_ids
+
+    # --------------------------------------------------------------- generation
+
+    def _generation_kwargs(self, prompt_ids: list[int]) -> dict[str, Any]:
+        input_ids = torch.tensor([prompt_ids], device=self.model.device)
+        return {
+            "input_ids": input_ids,
+            "attention_mask": torch.ones_like(input_ids),
+            "pad_token_id": self.tokenizer.pad_token_id,
+            "eos_token_id": self.tokenizer.eos_token_id,
+            **self.generating_args.to_kwargs(),
+        }
+
+    def chat(self, messages: list[dict[str, str]], system: str | None = None) -> str:
+        """Generate one complete reply."""
+        prompt_ids = self.build_prompt(messages, system)
+        with torch.inference_mode():
+            output = self.model.generate(**self._generation_kwargs(prompt_ids))
+
+        # `generate` returns the prompt followed by the completion; keep only the new part.
+        new_tokens = output[0][len(prompt_ids) :]
+        return self.tokenizer.decode(new_tokens, skip_special_tokens=True)
