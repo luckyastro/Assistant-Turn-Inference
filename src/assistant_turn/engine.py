@@ -157,3 +157,24 @@ class ChatEngine:
         # `generate` returns the prompt followed by the completion; keep only the new part.
         new_tokens = output[0][len(prompt_ids) :]
         return self.tokenizer.decode(new_tokens, skip_special_tokens=True)
+
+    def stream_chat(self, messages: list[dict[str, str]], system: str | None = None) -> "Iterator[str]":
+        """Generate a reply token by token.
+
+        `generate` is blocking, so it runs on a worker thread and the streamer hands
+        decoded text back through a queue. This is the whole of what a "streaming API"
+        does underneath.
+        """
+        prompt_ids = self.build_prompt(messages, system)
+        streamer = TextIteratorStreamer(self.tokenizer, skip_prompt=True, skip_special_tokens=True)
+        kwargs = self._generation_kwargs(prompt_ids)
+        kwargs["streamer"] = streamer
+
+        thread = Thread(target=self._generate_in_thread, kwargs=kwargs, daemon=True)
+        thread.start()
+        yield from streamer
+        thread.join()
+
+    def _generate_in_thread(self, **kwargs: Any) -> None:
+        with torch.inference_mode():
+            self.model.generate(**kwargs)
