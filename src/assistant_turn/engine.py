@@ -116,6 +116,9 @@ class ChatEngine:
 
         tokenizer = load_tokenizer(model_args)
         template = TEMPLATES[model_args.template]
+        # Registers the template's stop words and overrides EOS, exactly as training
+        # does. Skip it and generation runs past <|im_end|> into the next fake turn.
+        template.fix_special_tokens(tokenizer)
         model = load_model(model_args, tokenizer)
         return cls(
             model=model,
