@@ -40,10 +40,22 @@ logger = get_logger(__name__)
 
 
 def load_tokenizer(model_args: "ModelArguments") -> "PreTrainedTokenizer":
-    """Load the tokenizer."""
+    """Load the tokenizer, padded on the **left**.
+
+    This is the one tokenizer setting that flips between training and inference, and
+    getting it wrong is quiet rather than loud.
+
+    Training pads right: sequences are complete, and the loss ignores padding via the
+    label mask, so trailing pad tokens are harmless.
+
+    Generation continues from the *last* position of the sequence. Pad on the right and
+    that last position is a pad token — the model dutifully continues from padding, and
+    every sequence in a batch except the longest produces nonsense. Padding left keeps
+    every real sequence ending at the final index.
+    """
     tokenizer = AutoTokenizer.from_pretrained(
         model_args.model_name_or_path,
-        padding_side="right",
+        padding_side="left",
         trust_remote_code=model_args.trust_remote_code,
         cache_dir=model_args.cache_dir,
         token=model_args.hf_hub_token,
