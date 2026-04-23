@@ -81,8 +81,17 @@ class GeneratingArguments:
     repetition_penalty: float = field(default=1.0)
 
     def to_kwargs(self) -> dict[str, Any]:
-        """Render as `model.generate` keyword arguments."""
-        return asdict(self)
+        """Render as `model.generate` keyword arguments.
+
+        Greedy decoding ignores temperature/top_p/top_k, and transformers warns loudly
+        when they are set anyway, so they are dropped rather than passed and ignored.
+        """
+        kwargs = asdict(self)
+        if not self.do_sample:
+            for key in ("temperature", "top_p", "top_k"):
+                kwargs.pop(key)
+
+        return kwargs
 
 
 def read_args(args: list[str] | None = None) -> dict[str, Any]:

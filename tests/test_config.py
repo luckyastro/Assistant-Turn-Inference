@@ -88,3 +88,11 @@ def test_a_training_key_is_rejected(tmp_path):
     config = _as_json(tmp_path, model_name_or_path="x", stage="sft", finetuning_type="lora")
     with pytest.raises(ValueError, match="Unknown config keys"):
         get_infer_args([config])
+
+
+def test_greedy_decoding_drops_the_sampling_knobs():
+    """transformers warns when temperature is set under do_sample=False; do not set it."""
+    kwargs = GeneratingArguments(do_sample=False).to_kwargs()
+    assert "temperature" not in kwargs
+    assert "top_p" not in kwargs
+    assert GeneratingArguments(do_sample=True).to_kwargs()["temperature"] == 0.7
