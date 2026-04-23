@@ -148,7 +148,10 @@ class ChatEngine:
         a template mismatch here is the single most common cause of a fine-tuned model
         that "forgot" its training.
         """
-        prompt_ids, _ = self.template.encode_oneturn(self.tokenizer, list(messages), system, None)
+        # `encode_oneturn` splits at the last message, so an empty assistant turn is
+        # appended purely to make the split land after the assistant prefix.
+        with_open_turn = list(messages) + [{"role": "assistant", "content": ""}]
+        prompt_ids, _ = self.template.encode_oneturn(self.tokenizer, with_open_turn, system, None)
         return prompt_ids
 
     # --------------------------------------------------------------- generation
