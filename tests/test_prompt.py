@@ -49,3 +49,24 @@ def test_prompt_ends_at_the_assistant_boundary(engine):
     text = engine.tokenizer.decode(ids)
     assert text.endswith("<|im_start|>assistant\n")
     assert "hi" in text
+
+
+def test_multi_turn_prompt_replays_the_whole_conversation(engine):
+    ids = engine.build_prompt(
+        [
+            {"role": "user", "content": "one"},
+            {"role": "assistant", "content": "two"},
+            {"role": "user", "content": "three"},
+        ]
+    )
+    text = engine.tokenizer.decode(ids)
+    assert text.count("<|im_start|>assistant") == 2, "the earlier reply plus the open turn"
+    assert text.endswith("<|im_start|>assistant\n")
+    assert "two" in text, "history is re-sent on every turn; nothing is cached between calls"
+
+
+def test_the_open_assistant_turn_contributes_no_content(engine):
+    """The empty assistant message exists only to move the split point."""
+    ids = engine.build_prompt([{"role": "user", "content": "hi"}])
+    text = engine.tokenizer.decode(ids)
+    assert not text.endswith("<|im_end|>\n"), "the final turn must stay open"
