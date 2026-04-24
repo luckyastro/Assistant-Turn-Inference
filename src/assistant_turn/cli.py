@@ -14,8 +14,13 @@
 
 """Command line entry point.
 
-    assistant-turn ask  configs/infer_qwen3.yaml "..."   one question, one answer
-    assistant-turn chat configs/infer_qwen3.yaml         interactive REPL
+    assistant-turn chat    configs/infer_qwen3.yaml         interactive REPL
+    assistant-turn ask     configs/infer_qwen3.yaml "..."   one question, one answer
+    assistant-turn prompt  configs/infer_qwen3.yaml "..."   print the rendered prompt only
+
+`prompt` loads no weights. It is the fastest way to check that a config's template
+matches what the model was fine-tuned with — which is the usual explanation for a
+fine-tuned model that behaves as though it were never trained.
 """
 
 import sys
@@ -28,6 +33,7 @@ logger = get_logger(__name__)
 USAGE = """Usage:
   assistant-turn chat   <config.yaml>            Interactive chat (Ctrl-D or /exit to quit)
   assistant-turn ask    <config.yaml> <message>  One question, print the answer, exit
+  assistant-turn prompt <config.yaml> <message>  Render the prompt without loading weights
   assistant-turn help                            Show this message
 
 In the REPL:
@@ -44,6 +50,41 @@ def _load(config_path: str):
     model_args, generating_args = get_infer_args([config_path])
     logger.info_rank0("Loading weights — this takes a moment on first run.")
     return ChatEngine.from_args(model_args, generating_args)
+
+
+def _render_only(config_path: str, message: str) -> int:
+    """Show the exact prompt the model would receive. No weights loaded."""
+    from transformers import AutoTokenizer
+
+    from .args import (
+        GeneratingArguments,  # noqa: F401  (kept for the dataclass default)
+        get_infer_args,
+    )
+    from .engine import ChatEngine
+    from .extras import TEMPLATES
+
+    model_args, generating_args = get_infer_args([config_path])
+    tokenizer = AutoTokenizer.from_pretrained(
+        model_args.model_name_or_path,
+        padding_side="left",
+        trust_remote_code=model_args.trust_remote_code,
+    )
+    template = TEMPLATES[model_args.template]
+    template.fix_special_tokens(tokenizer)
+    engine = ChatEngine(
+        model=None,
+        tokenizer=tokenizer,
+        template=template,
+        generating_args=generating_args,
+    )
+
+    prompt_ids = engine.build_prompt([{"role": "user", "content": message}])
+    print(f"template:   {model_args.template}")
+    print(f"tokens:     {len(prompt_ids)}")
+    print("rendered prompt (repr, so the boundaries are visible):")
+    print(f"  {tokenizer.decode(prompt_ids)!r}")
+    print("\nThe model generates starting immediately after that final newline.")
+    return 0
 
 
 def _ask(config_path: str, message: str) -> int:
@@ -109,6 +150,9 @@ def main() -> int:
 
     if command == "ask" and len(rest) >= 2:
         return _ask(rest[0], " ".join(rest[1:]))
+
+    if command == "prompt" and len(rest) >= 2:
+        return _render_only(rest[0], " ".join(rest[1:]))
 
     print(USAGE)
     return 2
